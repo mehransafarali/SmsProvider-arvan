@@ -1,0 +1,16 @@
+  services:
+    mysql:
+      image: mysql:8.4
+      container_name: sms-gateway-mysql
+      environment:
+        MYSQL_ROOT_PASSWORD: root
+        MYSQL_DATABASE: sms_gateway
+        MYSQL_USER: sms_user
+        MYSQL_PASSWORD: sms_password
+      ports:
+        - "3306:3306"
+      volumes:
+        - mysql_data:/var/lib/mysql
+
+  volumes:
+    mysql_data:
