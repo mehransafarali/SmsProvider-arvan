@@ -1,13 +1,13 @@
 package main
 
 import (
+	"SmsProvider-arvan/internal/server"
 	"log"
 	"os"
 
 	"SmsProvider-arvan/internal/database"
 
 	"github.com/joho/godotenv"
-	"github.com/labstack/echo/v4"
 )
 
 func main() {
@@ -26,8 +26,7 @@ func main() {
 		port = "8080"
 	}
 
-	e := echo.New()
-
+	e := server.New(db)
 	log.Printf("API is running on port %s", port)
 	log.Fatal(e.Start(":" + port))
 }
