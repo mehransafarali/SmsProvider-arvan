@@ -4,9 +4,9 @@
       container_name: sms-gateway-mysql
       environment:
         MYSQL_ROOT_PASSWORD: root
-        MYSQL_DATABASE: sms_gateway
-        MYSQL_USER: sms_user
-        MYSQL_PASSWORD: sms_password
+        MYSQL_DATABASE: ${DB_NAME}
+        MYSQL_USER: ${DB_USER}
+        MYSQL_PASSWORD: ${DB_PASSWORD}
       ports:
         - "3306:3306"
       volumes:
