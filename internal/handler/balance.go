@@ -24,21 +24,22 @@ func NewBalanceHandler(balances BalanceStore) *BalanceHandler {
 }
 
 type topUpRequest struct {
-	Credits int64 `json:"credits"`
+	UserID  string `json:"user_id"`
+	Credits int64  `json:"credits"`
 }
 
 func (h *BalanceHandler) TopUp(c echo.Context) error {
-	userID := strings.TrimSpace(c.Param("userID"))
-	if userID == "" {
-		return c.JSON(http.StatusBadRequest, map[string]string{
-			"error": "user_id is required",
-		})
-	}
-
 	var request topUpRequest
 	if err := c.Bind(&request); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{
 			"error": "invalid request body",
+		})
+	}
+
+	request.UserID = strings.TrimSpace(request.UserID)
+	if request.UserID == "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{
+			"error": "user_id is required",
 		})
 	}
 
@@ -48,10 +49,16 @@ func (h *BalanceHandler) TopUp(c echo.Context) error {
 		})
 	}
 
+	if request.Credits > 1000000 {
+		return c.JSON(http.StatusBadRequest, map[string]string{
+			"error": "credits must less than 1000000",
+		})
+	}
+
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 3*time.Second)
 	defer cancel()
 
-	if err := h.balances.TopUp(ctx, userID, request.Credits); err != nil {
+	if err := h.balances.TopUp(ctx, request.UserID, request.Credits); err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{
 			"error": "could not update balance",
 		})

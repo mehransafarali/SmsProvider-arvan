@@ -15,7 +15,7 @@ func New(db *sql.DB) *echo.Echo {
 	balanceRepository := repository.NewBalanceRepository(db)
 	balanceHandler := handler.NewBalanceHandler(balanceRepository)
 
-	e.POST("/users/:userID/balance", balanceHandler.TopUp)
+	e.POST("/balances/top-up", balanceHandler.TopUp)
 
 	return e
 }
