@@ -1,11 +1,10 @@
 package main
 
 import (
-	"SmsProvider-arvan/internal/server"
+	"SmsProvider-arvan/delivery/server"
+	"SmsProvider-arvan/repository/mysql"
 	"log"
 	"os"
-
-	"SmsProvider-arvan/internal/database"
 
 	"github.com/joho/godotenv"
 )
@@ -15,7 +14,7 @@ func main() {
 		log.Println("could not load .env file")
 	}
 
-	db, err := database.Connect()
+	db, err := mysql.Connect()
 	if err != nil {
 		log.Fatal("could not connect to MySQL: ", err)
 	}
