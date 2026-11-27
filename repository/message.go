@@ -68,3 +68,76 @@ func (r *MessageRepository) Queue(ctx context.Context, message entity.NewMessage
 
 	return tx.Commit()
 }
+
+func (r *MessageRepository) ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error) {
+	const query = `
+		SELECT
+			id,
+			user_id,
+			sender,
+			recipient,
+			body,
+			priority,
+			status,
+			created_at,
+			sla_deadline_at,
+			operator_accepted_at
+		FROM messages
+		WHERE user_id = ?
+		ORDER BY created_at DESC
+		LIMIT ? OFFSET ?
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, userID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	messages := make([]entity.Message, 0)
+
+	for rows.Next() {
+		var message entity.Message
+		var priority string
+		var status string
+		var slaDeadlineAt sql.NullTime
+		var operatorAcceptedAt sql.NullTime
+
+		err := rows.Scan(
+			&message.ID,
+			&message.UserID,
+			&message.Sender,
+			&message.Recipient,
+			&message.Body,
+			&priority,
+			&status,
+			&message.CreatedAt,
+			&slaDeadlineAt,
+			&operatorAcceptedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		message.Priority = entity.MessagePriority(priority)
+		message.Status = entity.MessageStatus(status)
+
+		if slaDeadlineAt.Valid {
+			value := slaDeadlineAt.Time
+			message.SLADeadlineAt = &value
+		}
+
+		if operatorAcceptedAt.Valid {
+			value := operatorAcceptedAt.Time
+			message.OperatorAcceptedAt = &value
+		}
+
+		messages = append(messages, message)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return messages, nil
+}
