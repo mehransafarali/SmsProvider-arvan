@@ -9,15 +9,23 @@ import (
 	"SmsProvider-arvan/entity"
 )
 
+const (
+	defaultMessageReportLimit = 20
+	maxMessageReportLimit     = 100
+)
+
 var (
 	ErrSenderRequired      = errors.New("sender is required")
 	ErrRecipientRequired   = errors.New("recipient is required")
 	ErrMessageBodyRequired = errors.New("message body is required")
 	ErrInvalidPriority     = errors.New("priority must be normal or express")
+	ErrInvalidReportLimit  = errors.New("limit must be between 1 and 100")
+	ErrInvalidReportOffset = errors.New("offset must be greater than or equal to zero")
 )
 
 type MessageRepository interface {
 	Queue(ctx context.Context, message entity.NewMessage) error
+	ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error)
 }
 
 type MessageInteraction struct {
@@ -25,7 +33,10 @@ type MessageInteraction struct {
 	expressSLADuration time.Duration
 }
 
-func NewMessageInteraction(messages MessageRepository, expressSLADuration time.Duration) *MessageInteraction {
+func NewMessageInteraction(
+	messages MessageRepository,
+	expressSLADuration time.Duration,
+) *MessageInteraction {
 	return &MessageInteraction{
 		messages:           messages,
 		expressSLADuration: expressSLADuration,
@@ -58,8 +69,7 @@ func (i *MessageInteraction) Queue(ctx context.Context, message entity.NewMessag
 		message.Priority = entity.MessagePriorityNormal
 	}
 
-	if message.Priority != entity.MessagePriorityNormal &&
-		message.Priority != entity.MessagePriorityExpress {
+	if message.Priority != entity.MessagePriorityNormal && message.Priority != entity.MessagePriorityExpress {
 		return ErrInvalidPriority
 	}
 
@@ -71,4 +81,25 @@ func (i *MessageInteraction) Queue(ctx context.Context, message entity.NewMessag
 	}
 
 	return i.messages.Queue(ctx, message)
+}
+
+func (i *MessageInteraction) ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return nil, ErrUserIDRequired
+	}
+
+	if limit == 0 {
+		limit = defaultMessageReportLimit
+	}
+
+	if limit < 1 || limit > maxMessageReportLimit {
+		return nil, ErrInvalidReportLimit
+	}
+
+	if offset < 0 {
+		return nil, ErrInvalidReportOffset
+	}
+
+	return i.messages.ListByUserID(ctx, userID, limit, offset)
 }

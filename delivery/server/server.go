@@ -24,6 +24,7 @@ func New(db *sql.DB, expressSLADuration time.Duration) *echo.Echo {
 
 	e.POST("/balances/top-up", balanceHandler.TopUp)
 	e.POST("/message", messageHandler.Send)
+	e.GET("/messages", messageHandler.List)
 
 	return e
 }
