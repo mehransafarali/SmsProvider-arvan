@@ -5,6 +5,7 @@ import (
 	"SmsProvider-arvan/repository/mysql"
 	"log"
 	"os"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -12,6 +13,11 @@ import (
 func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("could not load .env file")
+	}
+
+	expressSLADuration, err := time.ParseDuration(os.Getenv("EXPRESS_SLA"))
+	if err != nil {
+		log.Fatal("invalid EXPRESS_SLA value: ", err)
 	}
 
 	db, err := mysql.Connect()
@@ -25,7 +31,8 @@ func main() {
 		port = "8080"
 	}
 
-	e := server.New(db)
+	e := server.New(db, expressSLADuration)
+
 	log.Printf("API is running on port %s", port)
 	log.Fatal(e.Start(":" + port))
 }
