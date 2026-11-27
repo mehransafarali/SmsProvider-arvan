@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"SmsProvider-arvan/entity"
 	"SmsProvider-arvan/interaction"
 
 	"github.com/labstack/echo/v4"
@@ -37,7 +38,12 @@ func (h *BalanceHandler) TopUp(c echo.Context) error {
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 3*time.Second)
 	defer cancel()
 
-	err := h.balanceInteraction.TopUp(ctx, request.UserID, request.Credits)
+	topUp := entity.BalanceTopUp{
+		UserID:  request.UserID,
+		Credits: request.Credits,
+	}
+
+	err := h.balanceInteraction.TopUp(ctx, topUp)
 	if errors.Is(err, interaction.ErrUserIDRequired) {
 		return c.JSON(http.StatusBadRequest, map[string]string{
 			"error": err.Error(),

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"SmsProvider-arvan/entity"
 )
 
 var (
@@ -12,7 +14,7 @@ var (
 )
 
 type BalanceRepository interface {
-	TopUp(ctx context.Context, userID string, credits int64) error
+	TopUp(ctx context.Context, topUp entity.BalanceTopUp) error
 }
 
 type BalanceInteraction struct {
@@ -25,15 +27,19 @@ func NewBalanceInteraction(balances BalanceRepository) *BalanceInteraction {
 	}
 }
 
-func (i *BalanceInteraction) TopUp(ctx context.Context, userID string, credits int64) error {
-	userID = strings.TrimSpace(userID)
-	if userID == "" {
+func (i *BalanceInteraction) TopUp(ctx context.Context, topUp entity.BalanceTopUp) error {
+	topUp.UserID = strings.TrimSpace(topUp.UserID)
+	if topUp.UserID == "" {
 		return ErrUserIDRequired
 	}
 
-	if credits <= 0 {
+	if topUp.Credits <= 0 {
 		return ErrInvalidCredits
 	}
 
-	return i.balances.TopUp(ctx, userID, credits)
+	if topUp.Credits > 100000000 {
+		return ErrInvalidCredits
+	}
+
+	return i.balances.TopUp(ctx, topUp)
 }
