@@ -13,6 +13,7 @@ import (
 func New(db *sql.DB, expressSLADuration time.Duration) *echo.Echo {
 	e := echo.New()
 
+	//TODO - move repo, interaction and delivery definition to new package
 	balanceRepository := repository.NewBalanceRepository(db)
 	balanceInteraction := interaction.NewBalanceInteraction(balanceRepository)
 	balanceHandler := delivery.NewBalanceHandler(balanceInteraction)
