@@ -1,6 +1,7 @@
 package main
 
 import (
+	"SmsProvider-arvan/config"
 	"SmsProvider-arvan/delivery/server"
 	"SmsProvider-arvan/repository/mysql"
 	"log"
@@ -20,6 +21,11 @@ func main() {
 		log.Fatal("invalid EXPRESS_SLA value: ", err)
 	}
 
+	workerConfig, err := config.LoadWorkerConfig()
+	if err != nil {
+		log.Fatal("could not load worker config: ", err)
+	}
+
 	db, err := mysql.Connect()
 	if err != nil {
 		log.Fatal("could not connect to MySQL: ", err)
@@ -31,7 +37,10 @@ func main() {
 		port = "8080"
 	}
 
-	e := server.New(db, expressSLADuration)
+	e, err := server.New(db, expressSLADuration, workerConfig)
+	if err != nil {
+		log.Fatal("could not start server: ", err)
+	}
 
 	log.Printf("API is running on port %s", port)
 	log.Fatal(e.Start(":" + port))

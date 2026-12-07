@@ -1,41 +1,61 @@
 package server
 
 import (
+	"SmsProvider-arvan/config"
+	"database/sql"
+	"time"
+
 	"SmsProvider-arvan/delivery"
 	"SmsProvider-arvan/entity"
 	"SmsProvider-arvan/interaction"
 	"SmsProvider-arvan/repository"
 	"SmsProvider-arvan/worker"
-	"database/sql"
-	"time"
 
 	"github.com/labstack/echo/v4"
 )
 
-func New(db *sql.DB, expressSLADuration time.Duration) *echo.Echo {
+func New(db *sql.DB, expressSLADuration time.Duration, workerConfig config.WorkerConfig) (*echo.Echo, error) {
 	e := echo.New()
 
-	//TODO - move repo, interaction and delivery definition to new package
+	// Repositories
 	balanceRepository := repository.NewBalanceRepository(db)
-	balanceInteraction := interaction.NewBalanceInteraction(balanceRepository)
-	balanceHandler := delivery.NewBalanceHandler(balanceInteraction)
+	messageRepository := repository.NewMessageRepository(db)
 
-	messagePool, err := worker.NewPool(10, 100, func(message entity.NewMessage) {
-		// TODO: Connect SMS provider here.
-	},
+	// Worker Pool
+	messagePool, err := worker.NewPool(
+		workerConfig.ExpressWorkerCount,
+		workerConfig.NormalWorkerCount,
+		workerConfig.ExpressQueueSize,
+		workerConfig.NormalQueueSize,
+		func(message entity.NewMessage) {
+			// TODO: Connect SMS provider here.
+		},
 	)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
 	messagePool.Start()
-	messageRepository := repository.NewMessageRepository(db)
-	messageInteraction := interaction.NewMessageInteraction(messageRepository, messagePool, expressSLADuration)
+
+	// Interactions
+	balanceInteraction := interaction.NewBalanceInteraction(
+		balanceRepository,
+	)
+
+	messageInteraction := interaction.NewMessageInteraction(
+		messageRepository,
+		messagePool,
+		expressSLADuration,
+	)
+
+	// Handlers
+	balanceHandler := delivery.NewBalanceHandler(balanceInteraction)
 	messageHandler := delivery.NewMessageHandler(messageInteraction)
 
+	// Routes
 	e.POST("/balances/top-up", balanceHandler.TopUp)
 	e.POST("/message", messageHandler.Send)
 	e.GET("/messages", messageHandler.List)
 
-	return e
+	return e, nil
 }
