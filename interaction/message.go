@@ -28,26 +28,38 @@ type MessageRepository interface {
 	ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error)
 }
 
+type MessageDispatcher interface {
+	Submit(ctx context.Context, message entity.NewMessage) error
+}
+
 type MessageInteraction struct {
 	messages           MessageRepository
+	dispatcher         MessageDispatcher
 	expressSLADuration time.Duration
 }
 
 func NewMessageInteraction(
 	messages MessageRepository,
+	dispatcher MessageDispatcher,
 	expressSLADuration time.Duration,
 ) *MessageInteraction {
 	return &MessageInteraction{
 		messages:           messages,
+		dispatcher:         dispatcher,
 		expressSLADuration: expressSLADuration,
 	}
 }
 
-func (i *MessageInteraction) Queue(ctx context.Context, message entity.NewMessage) error {
+func (i *MessageInteraction) Queue(
+	ctx context.Context,
+	message entity.NewMessage,
+) error {
 	message.UserID = strings.TrimSpace(message.UserID)
 	message.Sender = strings.TrimSpace(message.Sender)
 	message.Recipient = strings.TrimSpace(message.Recipient)
-	message.Priority = entity.MessagePriority(strings.ToLower(strings.TrimSpace(string(message.Priority))))
+	message.Priority = entity.MessagePriority(
+		strings.ToLower(strings.TrimSpace(string(message.Priority))),
+	)
 
 	if message.UserID == "" {
 		return ErrUserIDRequired
@@ -69,7 +81,8 @@ func (i *MessageInteraction) Queue(ctx context.Context, message entity.NewMessag
 		message.Priority = entity.MessagePriorityNormal
 	}
 
-	if message.Priority != entity.MessagePriorityNormal && message.Priority != entity.MessagePriorityExpress {
+	if message.Priority != entity.MessagePriorityNormal &&
+		message.Priority != entity.MessagePriorityExpress {
 		return ErrInvalidPriority
 	}
 
@@ -80,11 +93,23 @@ func (i *MessageInteraction) Queue(ctx context.Context, message entity.NewMessag
 		message.SLADeadlineAt = nil
 	}
 
-	return i.messages.Queue(ctx, message)
+	// ابتدا پیام را در دیتابیس ذخیره می‌کنیم.
+	if err := i.messages.Queue(ctx, message); err != nil {
+		return err
+	}
+
+	// سپس پیام را برای پردازش به Worker Pool تحویل می‌دهیم.
+	return i.dispatcher.Submit(ctx, message)
 }
 
-func (i *MessageInteraction) ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error) {
+func (i *MessageInteraction) ListByUserID(
+	ctx context.Context,
+	userID string,
+	limit int,
+	offset int,
+) ([]entity.Message, error) {
 	userID = strings.TrimSpace(userID)
+
 	if userID == "" {
 		return nil, ErrUserIDRequired
 	}

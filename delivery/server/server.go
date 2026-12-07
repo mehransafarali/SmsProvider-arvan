@@ -2,8 +2,10 @@ package server
 
 import (
 	"SmsProvider-arvan/delivery"
+	"SmsProvider-arvan/entity"
 	"SmsProvider-arvan/interaction"
 	"SmsProvider-arvan/repository"
+	"SmsProvider-arvan/worker"
 	"database/sql"
 	"time"
 
@@ -18,8 +20,17 @@ func New(db *sql.DB, expressSLADuration time.Duration) *echo.Echo {
 	balanceInteraction := interaction.NewBalanceInteraction(balanceRepository)
 	balanceHandler := delivery.NewBalanceHandler(balanceInteraction)
 
+	messagePool, err := worker.NewPool(10, 100, func(message entity.NewMessage) {
+		// TODO: Connect SMS provider here.
+	},
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	messagePool.Start()
 	messageRepository := repository.NewMessageRepository(db)
-	messageInteraction := interaction.NewMessageInteraction(messageRepository, expressSLADuration)
+	messageInteraction := interaction.NewMessageInteraction(messageRepository, messagePool, expressSLADuration)
 	messageHandler := delivery.NewMessageHandler(messageInteraction)
 
 	e.POST("/balances/top-up", balanceHandler.TopUp)
