@@ -1,11 +1,9 @@
 package repository
 
 import (
+	"SmsProvider-arvan/entity"
 	"context"
 	"database/sql"
-	"fmt"
-
-	"SmsProvider-arvan/entity"
 )
 
 type MessageRepository struct {
@@ -162,32 +160,4 @@ func (r *MessageRepository) ListByUserID(ctx context.Context, userID string, lim
 	}
 
 	return messages, nil
-}
-
-func (r *MessageRepository) MarkAsSent(ctx context.Context, messageID string) error {
-	result, err := r.db.ExecContext(ctx, `
-        UPDATE messages
-        SET
-            status = 'sent',
-            operator_accepted_at = NOW(6)
-        WHERE id = ?
-          AND status = 'queued'
-    `, messageID)
-	if err != nil {
-		return err
-	}
-
-	affectedRows, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-
-	if affectedRows == 0 {
-		return fmt.Errorf(
-			"message %s was not found or is not queued",
-			messageID,
-		)
-	}
-
-	return nil
 }

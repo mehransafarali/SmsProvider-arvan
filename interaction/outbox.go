@@ -18,25 +18,9 @@ var (
 )
 
 type OutboxRepository interface {
-	ClaimPending(
-		ctx context.Context,
-		priority entity.MessagePriority,
-		limit int,
-		workerID string,
-		leaseDuration time.Duration,
-	) ([]entity.OutboxMessage, error)
-
-	MarkAsProcessed(
-		ctx context.Context,
-		outboxID uint64,
-		workerID string,
-	) error
-
-	ReleaseClaim(
-		ctx context.Context,
-		outboxID uint64,
-		workerID string,
-	) error
+	ClaimPending(ctx context.Context, priority entity.MessagePriority, limit int, workerID string, leaseDuration time.Duration) ([]entity.OutboxMessage, error)
+	ReleaseClaim(ctx context.Context, outboxID uint64, workerID string) error
+	CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error
 }
 
 type OutboxInteraction struct {
@@ -51,12 +35,7 @@ func NewOutboxInteraction(
 	}
 }
 
-func (i *OutboxInteraction) ClaimPending(
-	ctx context.Context,
-	priority entity.MessagePriority,
-	limit int,
-	workerID string,
-	leaseDuration time.Duration,
+func (i *OutboxInteraction) ClaimPending(ctx context.Context, priority entity.MessagePriority, limit int, workerID string, leaseDuration time.Duration,
 ) ([]entity.OutboxMessage, error) {
 	if priority != entity.MessagePriorityNormal &&
 		priority != entity.MessagePriorityExpress {
@@ -92,37 +71,7 @@ func (i *OutboxInteraction) ClaimPending(
 	return messages, nil
 }
 
-func (i *OutboxInteraction) MarkAsProcessed(
-	ctx context.Context,
-	outboxID uint64,
-	workerID string,
-) error {
-	if outboxID == 0 {
-		return ErrInvalidOutboxID
-	}
-
-	if workerID == "" {
-		return ErrInvalidOutboxWorkerID
-	}
-
-	if err := i.outbox.MarkAsProcessed(
-		ctx,
-		outboxID,
-		workerID,
-	); err != nil {
-		return fmt.Errorf(
-			"mark outbox as processed: %w",
-			err,
-		)
-	}
-
-	return nil
-}
-
-func (i *OutboxInteraction) ReleaseClaim(
-	ctx context.Context,
-	outboxID uint64,
-	workerID string,
+func (i *OutboxInteraction) ReleaseClaim(ctx context.Context, outboxID uint64, workerID string,
 ) error {
 	if outboxID == 0 {
 		return ErrInvalidOutboxID
@@ -141,6 +90,26 @@ func (i *OutboxInteraction) ReleaseClaim(
 			"release outbox claim: %w",
 			err,
 		)
+	}
+
+	return nil
+}
+
+func (i *OutboxInteraction) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error {
+	if outboxID == 0 {
+		return ErrInvalidOutboxID
+	}
+
+	if messageID == "" {
+		return errors.New("message ID is required")
+	}
+
+	if workerID == "" {
+		return ErrInvalidOutboxWorkerID
+	}
+
+	if err := i.outbox.CompleteProcessing(ctx, outboxID, messageID, workerID); err != nil {
+		return fmt.Errorf("complete outbox processing: %w", err)
 	}
 
 	return nil

@@ -222,34 +222,64 @@ func (r *OutboxRepository) ClaimPending(
 	return outboxMessages, nil
 }
 
-func (r *OutboxRepository) MarkAsProcessed(
-	ctx context.Context,
-	outboxID uint64,
-	workerID string,
-) error {
-	result, err := r.db.ExecContext(ctx, `
-		UPDATE message_outbox
-		SET processed_at = NOW(6),
-		    locked_by = NULL,
-		    locked_until = NULL
-		WHERE id = ?
-		  AND locked_by = ?
-		  AND processed_at IS NULL
-	`, outboxID, workerID)
+func (r *OutboxRepository) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("update processed outbox record: %w", err)
+		return fmt.Errorf("begin completion transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Step 1: Mark message as sent.
+	messageResult, err := tx.ExecContext(ctx, `
+        UPDATE messages
+        SET
+            status = 'sent',
+            operator_accepted_at = NOW(6)
+        WHERE id = ?
+          AND status = 'queued'
+    `, messageID)
+	if err != nil {
+		return fmt.Errorf("mark message as sent: %w", err)
 	}
 
-	affected, err := result.RowsAffected()
+	affected, err := messageResult.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("get affected rows: %w", err)
+		return fmt.Errorf("get message affected rows: %w", err)
+	}
+
+	if affected == 0 {
+		return fmt.Errorf(
+			"message %s was not found or is not queued",
+			messageID,
+		)
+	}
+
+	// Step 2: Mark outbox as processed.
+	outboxResult, err := tx.ExecContext(ctx, `
+        UPDATE message_outbox
+        SET
+            processed_at = NOW(6),
+            locked_by = NULL,
+            locked_until = NULL
+        WHERE id = ?
+          AND message_id = ?
+          AND locked_by = ?
+          AND processed_at IS NULL
+    `, outboxID, messageID, workerID)
+	if err != nil {
+		return fmt.Errorf("mark outbox as processed: %w", err)
+	}
+
+	affected, err = outboxResult.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get outbox affected rows: %w", err)
 	}
 
 	if affected == 0 {
 		return entity.ErrOutboxClaimNotOwned
 	}
 
-	return nil
+	return tx.Commit()
 }
 
 func (r *OutboxRepository) ReleaseClaim(

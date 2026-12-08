@@ -17,9 +17,7 @@ type Processor struct {
 func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 	outboxRepository := repository.NewOutboxRepository(db)
 
-	outboxInteraction := interaction.NewOutboxInteraction(
-		outboxRepository,
-	)
+	outboxInteraction := interaction.NewOutboxInteraction(outboxRepository)
 
 	poolConfig := PoolConfig{
 		ExpressWorkerCount: cfg.ExpressWorkerCount,
@@ -32,11 +30,7 @@ func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 		WorkerID:           cfg.WorkerID,
 	}
 
-	messageRepository := repository.NewMessageRepository(db)
-	handler := func(
-		ctx context.Context,
-		item entity.OutboxMessage,
-	) error {
+	handler := func(ctx context.Context, item entity.OutboxMessage) error {
 		log.Printf(
 			"[SMS PROVIDER] Simulated send | MessageID: %s | To: %s | Priority: %s",
 			item.Message.ID,
@@ -44,17 +38,10 @@ func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 			item.Priority,
 		)
 
-		return messageRepository.MarkAsSent(
-			ctx,
-			item.Message.ID,
-		)
+		return nil
 	}
 
-	pool, err := NewPool(
-		poolConfig,
-		outboxInteraction,
-		handler,
-	)
+	pool, err := NewPool(poolConfig, outboxInteraction, handler)
 	if err != nil {
 		return nil, err
 	}
