@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"SmsProvider-arvan/entity"
 )
@@ -42,6 +43,12 @@ func (r *MessageRepository) Queue(ctx context.Context, message entity.NewMessage
 		return entity.ErrInsufficientCredits
 	}
 
+	var messageID string
+	err = tx.QueryRowContext(ctx, `SELECT UUID()`).Scan(&messageID)
+	if err != nil {
+		return err
+	}
+
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO messages (
 			id,
@@ -53,14 +60,29 @@ func (r *MessageRepository) Queue(ctx context.Context, message entity.NewMessage
 			status,
 			sla_deadline_at
 		)
-		VALUES (UUID(), ?, ?, ?, ?, ?, 'queued', ?)
+		VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)
 	`,
+		messageID,
 		message.UserID,
 		message.Sender,
 		message.Recipient,
 		message.Body,
 		string(message.Priority),
 		message.SLADeadlineAt,
+	)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO message_outbox (
+			message_id,
+			priority
+		)
+		VALUES (?, ?)
+	`,
+		messageID,
+		string(message.Priority),
 	)
 	if err != nil {
 		return err
@@ -140,4 +162,32 @@ func (r *MessageRepository) ListByUserID(ctx context.Context, userID string, lim
 	}
 
 	return messages, nil
+}
+
+func (r *MessageRepository) MarkAsSent(ctx context.Context, messageID string) error {
+	result, err := r.db.ExecContext(ctx, `
+        UPDATE messages
+        SET
+            status = 'sent',
+            operator_accepted_at = NOW(6)
+        WHERE id = ?
+          AND status = 'queued'
+    `, messageID)
+	if err != nil {
+		return err
+	}
+
+	affectedRows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if affectedRows == 0 {
+		return fmt.Errorf(
+			"message %s was not found or is not queued",
+			messageID,
+		)
+	}
+
+	return nil
 }

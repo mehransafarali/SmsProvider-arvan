@@ -7,7 +7,7 @@ import (
 	"SmsProvider-arvan/repository"
 	"context"
 	"database/sql"
-	"errors"
+	"log"
 )
 
 type Processor struct {
@@ -32,9 +32,22 @@ func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 		WorkerID:           cfg.WorkerID,
 	}
 
-	handler := func(ctx context.Context, item entity.OutboxMessage) error {
-		// TODO: شبیه‌سازی ارسال پیام به اپراتور
-		return errors.New("SMS provider is not implemented")
+	messageRepository := repository.NewMessageRepository(db)
+	handler := func(
+		ctx context.Context,
+		item entity.OutboxMessage,
+	) error {
+		log.Printf(
+			"[SMS PROVIDER] Simulated send | MessageID: %s | To: %s | Priority: %s",
+			item.Message.ID,
+			item.Message.Recipient,
+			item.Priority,
+		)
+
+		return messageRepository.MarkAsSent(
+			ctx,
+			item.Message.ID,
+		)
 	}
 
 	pool, err := NewPool(

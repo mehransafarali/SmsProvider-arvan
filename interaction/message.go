@@ -28,13 +28,8 @@ type MessageRepository interface {
 	ListByUserID(ctx context.Context, userID string, limit int, offset int) ([]entity.Message, error)
 }
 
-type MessageDispatcher interface {
-	Submit(ctx context.Context, message entity.NewMessage) error
-}
-
 type MessageInteraction struct {
 	messages           MessageRepository
-	dispatcher         MessageDispatcher
 	expressSLADuration time.Duration
 }
 
@@ -91,11 +86,7 @@ func (i *MessageInteraction) Queue(
 		message.SLADeadlineAt = nil
 	}
 
-	if err := i.messages.Queue(ctx, message); err != nil {
-		return err
-	}
-
-	return i.dispatcher.Submit(ctx, message)
+	return i.messages.Queue(ctx, message)
 }
 
 func (i *MessageInteraction) ListByUserID(
