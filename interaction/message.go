@@ -40,12 +40,10 @@ type MessageInteraction struct {
 
 func NewMessageInteraction(
 	messages MessageRepository,
-	dispatcher MessageDispatcher,
 	expressSLADuration time.Duration,
 ) *MessageInteraction {
 	return &MessageInteraction{
 		messages:           messages,
-		dispatcher:         dispatcher,
 		expressSLADuration: expressSLADuration,
 	}
 }

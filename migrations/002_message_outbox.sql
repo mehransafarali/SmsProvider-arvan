@@ -8,3 +8,7 @@ CREATE TABLE message_outbox (
  CONSTRAINT fk_message_outbox_message
  FOREIGN KEY (message_id) REFERENCES messages(id)
 ) ENGINE=InnoDB;
+
+ALTER TABLE message_outbox
+ADD COLUMN locked_until DATETIME NULL,
+ADD COLUMN locked_by CHAR(36) NULL;

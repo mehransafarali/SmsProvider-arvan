@@ -1,6 +1,9 @@
 package entity
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 type MessagePriority string
 
@@ -37,4 +40,16 @@ type Message struct {
 	CreatedAt          time.Time
 	SLADeadlineAt      *time.Time
 	OperatorAcceptedAt *time.Time
+}
+
+var ErrOutboxClaimNotOwned = errors.New(
+	"outbox claim is not owned by this worker",
+)
+
+type OutboxMessage struct {
+	ID        uint64
+	MessageID string
+	Priority  MessagePriority
+	CreatedAt time.Time
+	Message   Message
 }

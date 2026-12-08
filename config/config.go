@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 type WorkerConfig struct {
@@ -11,6 +12,10 @@ type WorkerConfig struct {
 	NormalWorkerCount  int
 	ExpressQueueSize   int
 	NormalQueueSize    int
+	BatchSize          int
+	PollInterval       time.Duration
+	LeaseDuration      time.Duration
+	WorkerID           string
 }
 
 func LoadWorkerConfig() (WorkerConfig, error) {
@@ -34,6 +39,26 @@ func LoadWorkerConfig() (WorkerConfig, error) {
 		return cfg, err
 	}
 
+	if cfg.BatchSize, err = getInt("OUTBOX_BATCH_SIZE"); err != nil {
+		return cfg, err
+	}
+
+	pollInterval, err := getInt("OUTBOX_POLL_INTERVAL_MS")
+	if err != nil {
+		return cfg, err
+	}
+	cfg.PollInterval = time.Duration(pollInterval) * time.Millisecond
+
+	leaseDuration, err := getInt("OUTBOX_LEASE_DURATION_SECONDS")
+	if err != nil {
+		return cfg, err
+	}
+	cfg.LeaseDuration = time.Duration(leaseDuration) * time.Second
+
+	cfg.WorkerID = os.Getenv("WORKER_ID")
+	if cfg.WorkerID == "" {
+		return cfg, fmt.Errorf("WORKER_ID is required")
+	}
 	return cfg, nil
 }
 
