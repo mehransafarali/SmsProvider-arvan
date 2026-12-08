@@ -93,12 +93,10 @@ func (i *MessageInteraction) Queue(
 		message.SLADeadlineAt = nil
 	}
 
-	// ابتدا پیام را در دیتابیس ذخیره می‌کنیم.
 	if err := i.messages.Queue(ctx, message); err != nil {
 		return err
 	}
 
-	// سپس پیام را برای پردازش به Worker Pool تحویل می‌دهیم.
 	return i.dispatcher.Submit(ctx, message)
 }
 

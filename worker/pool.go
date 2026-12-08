@@ -68,10 +68,7 @@ func (p *Pool) startWorkers(
 	}
 }
 
-func (p *Pool) Submit(
-	ctx context.Context,
-	message entity.NewMessage,
-) error {
+func (p *Pool) Submit(ctx context.Context, message entity.NewMessage) error {
 	switch message.Priority {
 	case entity.MessagePriorityExpress:
 		select {

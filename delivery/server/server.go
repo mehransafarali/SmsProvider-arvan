@@ -38,9 +38,7 @@ func New(db *sql.DB, expressSLADuration time.Duration, workerConfig config.Worke
 	messagePool.Start()
 
 	// Interactions
-	balanceInteraction := interaction.NewBalanceInteraction(
-		balanceRepository,
-	)
+	balanceInteraction := interaction.NewBalanceInteraction(balanceRepository)
 
 	messageInteraction := interaction.NewMessageInteraction(
 		messageRepository,
