@@ -23,7 +23,6 @@ func New(
 
 	balanceRepository := repository.NewBalanceRepository(db)
 	messageRepository := repository.NewMessageRepository(db)
-
 	processorPool, err := worker.NewProcessor(db, workerConfig)
 	if err != nil {
 		return nil, err
