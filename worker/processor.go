@@ -16,7 +16,6 @@ type Processor struct {
 
 func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 	outboxRepository := repository.NewOutboxRepository(db)
-
 	outboxInteraction := interaction.NewOutboxInteraction(outboxRepository)
 
 	poolConfig := PoolConfig{

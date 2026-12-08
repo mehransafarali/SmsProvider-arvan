@@ -67,8 +67,6 @@ func NewPool(config PoolConfig, outbox OutboxSource, handler MessageHandler) (*P
 	}, nil
 }
 
-// Start starts the workers and Outbox poller.
-// It blocks until the context is canceled and all workers exit.
 func (p *Pool) Start(ctx context.Context) error {
 	started := false
 

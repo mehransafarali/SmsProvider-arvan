@@ -37,11 +37,7 @@ func New(
 	e.Server.RegisterOnShutdown(cancel)
 
 	balanceInteraction := interaction.NewBalanceInteraction(balanceRepository)
-
-	messageInteraction := interaction.NewMessageInteraction(
-		messageRepository,
-		expressSLADuration,
-	)
+	messageInteraction := interaction.NewMessageInteraction(messageRepository, expressSLADuration)
 
 	balanceHandler := delivery.NewBalanceHandler(balanceInteraction)
 	messageHandler := delivery.NewMessageHandler(messageInteraction)
