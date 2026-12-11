@@ -20,13 +20,7 @@ func NewOutboxRepository(db *sql.DB) *OutboxRepository {
 	}
 }
 
-func (r *OutboxRepository) ClaimPending(
-	ctx context.Context,
-	priority entity.MessagePriority,
-	limit int,
-	workerID string,
-	leaseDuration time.Duration,
-) ([]entity.OutboxMessage, error) {
+func (r *OutboxRepository) ClaimPending(ctx context.Context, priority entity.MessagePriority, limit int, workerID string, leaseDuration time.Duration) ([]entity.OutboxMessage, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction: %w", err)
@@ -282,11 +276,7 @@ func (r *OutboxRepository) CompleteProcessing(ctx context.Context, outboxID uint
 	return tx.Commit()
 }
 
-func (r *OutboxRepository) ReleaseClaim(
-	ctx context.Context,
-	outboxID uint64,
-	workerID string,
-) error {
+func (r *OutboxRepository) ReleaseClaim(ctx context.Context, outboxID uint64, workerID string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE message_outbox
 		SET locked_by = NULL,
