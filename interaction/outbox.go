@@ -20,7 +20,7 @@ var (
 type OutboxRepository interface {
 	ClaimPending(ctx context.Context, priority entity.MessagePriority, limit int, workerID string, leaseDuration time.Duration) ([]entity.OutboxMessage, error)
 	ReleaseClaim(ctx context.Context, outboxID uint64, workerID string) error
-	CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error
+	CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string, acceptedAt time.Time) error
 }
 
 type OutboxInteraction struct {
@@ -95,7 +95,7 @@ func (i *OutboxInteraction) ReleaseClaim(ctx context.Context, outboxID uint64, w
 	return nil
 }
 
-func (i *OutboxInteraction) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error {
+func (i *OutboxInteraction) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string, acceptedAt time.Time) error {
 	if outboxID == 0 {
 		return ErrInvalidOutboxID
 	}
@@ -108,7 +108,7 @@ func (i *OutboxInteraction) CompleteProcessing(ctx context.Context, outboxID uin
 		return ErrInvalidOutboxWorkerID
 	}
 
-	if err := i.outbox.CompleteProcessing(ctx, outboxID, messageID, workerID); err != nil {
+	if err := i.outbox.CompleteProcessing(ctx, outboxID, messageID, workerID, acceptedAt); err != nil {
 		return fmt.Errorf("complete outbox processing: %w", err)
 	}
 

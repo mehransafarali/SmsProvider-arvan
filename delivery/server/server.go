@@ -1,6 +1,7 @@
 package server
 
 import (
+	"SmsProvider-arvan/monitoring"
 	"SmsProvider-arvan/repository/mysql"
 	"context"
 	"database/sql"
@@ -22,12 +23,14 @@ func New(
 ) (*echo.Echo, error) {
 	e := echo.New()
 
+	metrics := monitoring.New()
+
 	healthChecker := mysql.NewHealthChecker(db)
 	healthHandler := delivery.NewHealthHandler(healthChecker)
 
 	balanceRepository := repository.NewBalanceRepository(db)
 	messageRepository := repository.NewMessageRepository(db)
-	processorPool, err := worker.NewProcessor(db, workerConfig)
+	processorPool, err := worker.NewProcessor(db, workerConfig, metrics)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +55,8 @@ func New(
 
 	e.GET("/health/live", healthHandler.Live)
 	e.GET("/health/ready", healthHandler.Ready)
+	e.Use(metrics.Middleware)
+	e.GET("/metrics", metrics.Handler)
 
 	return e, nil
 }

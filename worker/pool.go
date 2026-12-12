@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"SmsProvider-arvan/monitoring"
 	"context"
 	"errors"
 	"fmt"
@@ -39,9 +40,10 @@ type Pool struct {
 	outbox      OutboxSource
 	startOnce   sync.Once
 	wg          sync.WaitGroup
+	metrics     *monitoring.Metrics
 }
 
-func NewPool(config PoolConfig, outbox OutboxSource, handler MessageHandler) (*Pool, error) {
+func NewPool(config PoolConfig, outbox OutboxSource, handler MessageHandler, metrics *monitoring.Metrics) (*Pool, error) {
 	if config.ExpressWorkerCount <= 0 || config.NormalWorkerCount <= 0 || config.ExpressQueueSize <= 0 || config.NormalQueueSize <= 0 {
 		return nil, ErrInvalidWorkerConfig
 	}
@@ -58,12 +60,17 @@ func NewPool(config PoolConfig, outbox OutboxSource, handler MessageHandler) (*P
 		return nil, ErrInvalidWorkerConfig
 	}
 
+	if metrics == nil {
+		return nil, errors.New("metrics is required")
+	}
+
 	return &Pool{
 		expressJobs: make(chan entity.OutboxMessage, config.ExpressQueueSize),
 		normalJobs:  make(chan entity.OutboxMessage, config.NormalQueueSize),
 		config:      config,
 		outbox:      outbox,
 		handler:     handler,
+		metrics:     metrics,
 	}, nil
 }
 
@@ -184,7 +191,8 @@ func (p *Pool) process(ctx context.Context, message entity.OutboxMessage) error 
 		return fmt.Errorf("handle message: %w", err)
 	}
 
-	if err := p.outbox.CompleteProcessing(ctx, message.ID, message.Message.ID, p.config.WorkerID); err != nil {
+	acceptedAt := time.Now()
+	if err := p.outbox.CompleteProcessing(ctx, message.ID, message.Message.ID, p.config.WorkerID, acceptedAt); err != nil {
 		releaseErr := p.releaseClaim(message)
 
 		if releaseErr != nil {
@@ -192,6 +200,17 @@ func (p *Pool) process(ctx context.Context, message entity.OutboxMessage) error 
 		}
 
 		return fmt.Errorf("complete processing: %w", err)
+	}
+
+	p.metrics.ObserveOperatorAcceptance(
+		string(message.Message.Priority),
+		acceptedAt.Sub(message.Message.CreatedAt),
+	)
+
+	if message.Message.Priority == entity.MessagePriorityExpress &&
+		message.Message.SLADeadlineAt != nil &&
+		acceptedAt.After(*message.Message.SLADeadlineAt) {
+		p.metrics.IncExpressSLABreach()
 	}
 
 	return nil

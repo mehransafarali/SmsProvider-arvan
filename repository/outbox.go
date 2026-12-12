@@ -216,7 +216,7 @@ func (r *OutboxRepository) ClaimPending(ctx context.Context, priority entity.Mes
 	return outboxMessages, nil
 }
 
-func (r *OutboxRepository) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string) error {
+func (r *OutboxRepository) CompleteProcessing(ctx context.Context, outboxID uint64, messageID string, workerID string, acceptedAt time.Time) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin completion transaction: %w", err)
@@ -228,10 +228,10 @@ func (r *OutboxRepository) CompleteProcessing(ctx context.Context, outboxID uint
         UPDATE messages
         SET
             status = 'sent',
-            operator_accepted_at = NOW(6)
+            operator_accepted_at = ?
         WHERE id = ?
           AND status = 'queued'
-    `, messageID)
+    `, acceptedAt, messageID)
 	if err != nil {
 		return fmt.Errorf("mark message as sent: %w", err)
 	}

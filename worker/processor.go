@@ -4,6 +4,7 @@ import (
 	"SmsProvider-arvan/config"
 	"SmsProvider-arvan/entity"
 	"SmsProvider-arvan/interaction"
+	"SmsProvider-arvan/monitoring"
 	"SmsProvider-arvan/repository"
 	"context"
 	"database/sql"
@@ -14,7 +15,7 @@ type Processor struct {
 	pool *Pool
 }
 
-func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
+func NewProcessor(db *sql.DB, cfg config.WorkerConfig, metrics *monitoring.Metrics) (*Processor, error) {
 	outboxRepository := repository.NewOutboxRepository(db)
 	outboxInteraction := interaction.NewOutboxInteraction(outboxRepository)
 
@@ -26,8 +27,7 @@ func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 		BatchSize:          cfg.BatchSize,
 		PollInterval:       cfg.PollInterval,
 		LeaseDuration:      cfg.LeaseDuration,
-		WorkerID:           cfg.WorkerID,
-	}
+		WorkerID:           cfg.WorkerID}
 
 	handler := func(ctx context.Context, item entity.OutboxMessage) error {
 		log.Printf(
@@ -40,7 +40,7 @@ func NewProcessor(db *sql.DB, cfg config.WorkerConfig) (*Processor, error) {
 		return nil
 	}
 
-	pool, err := NewPool(poolConfig, outboxInteraction, handler)
+	pool, err := NewPool(poolConfig, outboxInteraction, handler, metrics)
 	if err != nil {
 		return nil, err
 	}
